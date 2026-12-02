@@ -38,7 +38,8 @@ final class redact_free_text_test extends \basic_testcase {
      * @param int $courseid The course id.
      * @param array $userids The user ids whose names must be redacted.
      * @param array $users The test users.
-     * @param bool $redact Whether to apply the replacement rules.
+     * @param array $settings Transformer settings; the site-wide name lookup is on unless they say otherwise.
+     * @param bool $html Whether the text is HTML, for when redaction is off.
      * @return string
      */
     private function redact(
@@ -46,14 +47,17 @@ final class redact_free_text_test extends \basic_testcase {
         int $courseid = 0,
         array $userids = [],
         array $users = [],
-        bool $redact = true
+        array $settings = [],
+        bool $html = false
     ): string {
         $data = (object) ['user' => $users];
         $config = [
             'repo' => new \src\transformer\repos\TestRepository($data),
-            'redact_free_text' => $redact,
+            'redact_free_text' => true,
+            'redact_site_names' => true,
+            ...$settings,
         ];
-        return \src\transformer\utils\redact_free_text($config, $text, $courseid, $userids);
+        return \src\transformer\utils\redact_free_text($config, $text, $courseid, $userids, $html);
     }
 
     /**
@@ -75,7 +79,75 @@ final class redact_free_text_test extends \basic_testcase {
 
         $this->assertSame(
             '[name] [name] [email] [url] [phone] [ni] [postcode] [number]',
-            $this->redact($text, 0, [2], $users)
+            $this->redact($text, 0, [2], $users, ['redact_regions' => ['gb']])
+        );
+        // The setting is saved as a comma-separated list.
+        $this->assertSame(
+            '[name] [name] [email] [url] [phone] [ni] [postcode] [number]',
+            $this->redact($text, 0, [2], $users, ['redact_regions' => 'gb'])
+        );
+    }
+
+    /**
+     * Without a region, only the identifiers written the same everywhere are replaced.
+     *
+     * @covers ::redact_free_text
+     * @covers ::redact_free_text_patterns
+     * @return void
+     */
+    public function test_regional_identifiers_are_kept_unless_the_region_is_chosen(): void {
+        $text = 'a.b@example.com https://example.org/path 07700 900123 AB 12 34 56 C SW1A 1AA 1234567';
+
+        $this->assertSame(
+            '[email] [url] 07700 [number] AB 12 34 56 C SW1A 1AA [number]',
+            $this->redact($text)
+        );
+    }
+
+    /**
+     * Every region a site can choose has the language string its setting shows.
+     *
+     * @covers ::redact_free_text_regions
+     * @return void
+     */
+    public function test_every_region_has_a_label(): void {
+        foreach (array_keys(\src\transformer\utils\redact_free_text_regions()) as $region) {
+            $this->assertTrue(get_string_manager()->string_exists('redact_regions_' . $region, 'logstore_xapi'));
+        }
+    }
+
+    /**
+     * The site-wide lookup is a choice: without it, only the people passed in are named.
+     *
+     * @covers ::redact_free_text
+     * @return void
+     */
+    public function test_site_wide_name_lookup_is_off_unless_chosen(): void {
+        $users = [
+            (object) ['id' => 2, 'firstname' => 'Sakura', 'lastname' => '', 'username' => 'learner2'],
+            (object) ['id' => 3, 'firstname' => 'Kensuke', 'lastname' => '', 'username' => 'learner3'],
+        ];
+
+        $this->assertSame(
+            '[name] asked Kensuke.',
+            $this->redact('Sakura asked Kensuke.', 0, [2], $users, ['redact_site_names' => false])
+        );
+        $this->assertSame('[name] asked [name].', $this->redact('Sakura asked Kensuke.', 0, [2], $users));
+    }
+
+    /**
+     * A site's own words are left alone by the site-wide lookup.
+     *
+     * @covers ::redact_free_text
+     * @return void
+     */
+    public function test_site_ignore_words_are_not_redacted(): void {
+        $users = [(object) ['id' => 2, 'firstname' => 'Scenario', 'lastname' => 'Synthetic', 'username' => 'svc']];
+
+        $this->assertSame('[name] one is [name].', $this->redact('Scenario one is synthetic.', 0, [], $users));
+        $this->assertSame(
+            'Scenario one is synthetic.',
+            $this->redact('Scenario one is synthetic.', 0, [], $users, ['redact_ignore_words' => "scenario,\nSynthetic"])
         );
     }
 
@@ -97,7 +169,7 @@ final class redact_free_text_test extends \basic_testcase {
             'enrol' => [(object) ['id' => 10, 'courseid' => 2]],
             'user_enrolments' => [(object) ['id' => 20, 'enrolid' => 10, 'userid' => 3]],
         ];
-        $config = ['repo' => new \src\transformer\repos\TestRepository($data)];
+        $config = ['repo' => new \src\transformer\repos\TestRepository($data), 'redact_site_names' => true];
 
         $this->assertSame(
             '[name] May passed.',
@@ -147,17 +219,20 @@ final class redact_free_text_test extends \basic_testcase {
     }
 
     /**
-     * Disabling redaction keeps normalized personal text unchanged.
+     * With redaction off the text is what was sent before redaction existed: as written, or with its HTML removed.
      *
      * @covers ::redact_free_text
      * @return void
      */
-    public function test_disabled_redaction_preserves_text(): void {
+    public function test_disabled_redaction_sends_the_text_as_before(): void {
         $users = [(object) ['id' => 2, 'firstname' => 'sakura', 'lastname' => 'uchiha']];
+        $text = '<p>Sakura  Uchiha at a.b@example.org</p>' . str_repeat('x', 1200);
+        $off = ['redact_free_text' => false];
 
+        $this->assertSame($text, $this->redact($text, 0, [2], $users, $off));
         $this->assertSame(
-            'Sakura Uchiha at a.b@example.org',
-            $this->redact('<p>Sakura Uchiha at a.b@example.org</p>', 0, [2], $users, false)
+            \src\transformer\utils\get_string_html_removed($text),
+            $this->redact($text, 0, [2], $users, $off, true)
         );
     }
 }

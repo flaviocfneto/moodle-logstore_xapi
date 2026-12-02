@@ -6,18 +6,27 @@ the authoritative record.
 
 ## Unreleased
 
-- **Statement content is configurable in the UI.** `Send content` controls text bodies and answers;
-  activity names and titles can still appear when it is off. `Redact free text` defaults on and
-  applies to both. Disabling it explicitly permits included text and names to be sent unredacted.
-  New `Send essay answer text` and `Send grading feedback comments` options default off on new
-  installs. On upgrade, unset values inherit the previous `Send content` setting, preserving the
-  prior output for sites that had it enabled. Essays and grading comments continue to report
-  presence even when their bodies are omitted.
-- **Gradebook marks are sent as scored statements.** The `user_graded` route is appended during
-  upgrade, including when the saved route list is empty; in that case, only `user_graded` is
-  selected. The statement uses the grade captured by the event and reports feedback presence only
-  when a matching grade-history snapshot establishes it. Feedback text is never included for
-  anonymous events, including blind-marked assignments.
+- **Free text can be redacted before it is sent.** `Redact free text` replaces email addresses,
+  links, long digit runs and the names of the author and of the people on the course, in text a
+  person wrote and in the names and titles of what they created. `Regional identifiers to redact`
+  adds national formats (the United Kingdom set is included), and `Redact names of any site user`
+  adds a site-wide name lookup, which is off by default because it searches the whole user table.
+  Redaction is on for new sites. A site that upgrades keeps sending text as written until it
+  turns the setting on.
+- **Essay answers and grading comments have their own settings.** `Send essay answer text` and
+  `Send grading feedback comments` are off for new sites, and both need `Send content`. A site
+  that upgrades starts with its `Send content` choice, so it keeps sending what it sent before.
+  With the text off, the statement still says that an essay was answered
+  (`https://moodle.org/xapi/extensions/essay`) and whether feedback was written
+  (`https://moodle.org/xapi/extensions/feedback_present`). A grading comment is never sent from
+  an anonymous event, such as a blind-marked assignment.
+- **Gradebook marks are sent as scored statements.** A new `\core\event\user_graded` route
+  reports a mark typed in the gradebook, which fires no activity grading event. Like every new
+  event, it is on for new sites and off after an upgrade until you turn it on. The statement
+  uses the grade the event carried, and reports feedback only when a grade-history row from the
+  time of the event establishes it.
+- A search query is left out when `Send content` is off, and a course completion statement sets
+  `result.completion`.
 
 ## 5.4.0 (2026-10-29)
 

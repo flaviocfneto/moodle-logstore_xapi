@@ -29,61 +29,9 @@ require_once($CFG->dirroot . '/admin/tool/log/store/xapi/db/upgrade.php');
  * @package   logstore_xapi
  * @copyright 2026 Flavio <flavio@ferreira-michell.org>
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers    ::logstore_xapi_upgrade_routes
+ * @covers    ::logstore_xapi_upgrade_content_settings
  */
 final class upgrade_test extends \advanced_testcase {
-    /**
-     * Add the gradebook event without changing other saved routes.
-     *
-     * @covers ::logstore_xapi_upgrade_routes
-     * @return void
-     */
-    public function test_upgrade_preserves_existing_routes_and_adds_user_graded(): void {
-        $this->resetAfterTest();
-        $existing = ['\\core\\event\\course_viewed', '\\core\\event\\user_created'];
-        set_config('routes', implode(',', $existing), 'logstore_xapi');
-
-        logstore_xapi_upgrade_routes();
-
-        $this->assertSame(
-            [...$existing, '\\core\\event\\user_graded'],
-            explode(',', get_config('logstore_xapi', 'routes'))
-        );
-    }
-
-    /**
-     * An explicitly empty route list becomes the requested gradebook-only route.
-     *
-     * @covers ::logstore_xapi_upgrade_routes
-     * @return void
-     */
-    public function test_upgrade_adds_user_graded_to_empty_route_list(): void {
-        $this->resetAfterTest();
-        set_config('routes', '', 'logstore_xapi');
-
-        logstore_xapi_upgrade_routes();
-
-        $this->assertSame('\\core\\event\\user_graded', get_config('logstore_xapi', 'routes'));
-    }
-
-    /**
-     * An unset route setting is initialized with the new-install defaults.
-     *
-     * @covers ::logstore_xapi_upgrade_routes
-     * @return void
-     */
-    public function test_upgrade_initializes_unset_routes_with_defaults(): void {
-        $this->resetAfterTest();
-        unset_config('routes', 'logstore_xapi');
-
-        logstore_xapi_upgrade_routes();
-
-        $eventnames = array_keys(\src\transformer\get_event_function_map());
-        $expected = array_keys(logstore_xapi_get_default_routes($eventnames));
-        $this->assertSame($expected, explode(',', get_config('logstore_xapi', 'routes')));
-        $this->assertContains('\\core\\event\\user_graded', $expected);
-    }
-
     /**
      * Unset text gates preserve the previous Send content behavior on upgrade.
      *
@@ -135,5 +83,38 @@ final class upgrade_test extends \advanced_testcase {
 
         $this->assertFalse((bool) get_config('logstore_xapi', 'sendessaytext'));
         $this->assertFalse((bool) get_config('logstore_xapi', 'sendgradingfeedback'));
+    }
+
+    /**
+     * A site that sent text as written keeps doing so: redaction starts off on upgrade.
+     *
+     * @covers ::logstore_xapi_upgrade_content_settings
+     * @return void
+     */
+    public function test_upgrade_leaves_redaction_off_unless_saved(): void {
+        $this->resetAfterTest();
+        unset_config('redactfreetext', 'logstore_xapi');
+
+        logstore_xapi_upgrade_content_settings();
+        $this->assertSame('0', get_config('logstore_xapi', 'redactfreetext'));
+
+        set_config('redactfreetext', 1, 'logstore_xapi');
+        logstore_xapi_upgrade_content_settings();
+        $this->assertSame('1', get_config('logstore_xapi', 'redactfreetext'));
+    }
+
+    /**
+     * The upgrade leaves the saved routes alone: a new event is off until it is chosen.
+     *
+     * @covers ::logstore_xapi_upgrade_content_settings
+     * @return void
+     */
+    public function test_upgrade_does_not_change_saved_routes(): void {
+        $this->resetAfterTest();
+        set_config('routes', '\\core\\event\\course_viewed', 'logstore_xapi');
+
+        logstore_xapi_upgrade_content_settings();
+
+        $this->assertSame('\\core\\event\\course_viewed', get_config('logstore_xapi', 'routes'));
     }
 }

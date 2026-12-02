@@ -97,9 +97,9 @@ function assignment_graded(array $config, \stdClass $event) {
     ];
 
     // The flag is always sent; comment text is optional and redacted when enabled.
-    $statement['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present'] =
+    $statement['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present'] =
         !is_null($gradecomment) && trim(strip_tags((string) $gradecomment)) !== '';
-    $feedbackpresent = $statement['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present'];
+    $feedbackpresent = $statement['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present'];
     $sendcontent = utils\is_sending_content($config);
     $sendfeedbacktext = $feedbackpresent && $sendcontent
         && !empty($config['send_grading_feedback']) && empty($event->anonymous);

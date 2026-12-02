@@ -90,7 +90,7 @@
     },
     "result": {
       "extensions": {
-        "https://w3id.org/xapi/ocsw/extensions/feedback_present": false
+        "https://moodle.org/xapi/extensions/feedback_present": false
       }
     }
   }

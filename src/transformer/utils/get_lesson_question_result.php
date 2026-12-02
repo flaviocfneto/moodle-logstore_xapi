@@ -62,7 +62,7 @@ function get_lesson_question_result(array $config, \stdClass $lesson, \stdClass 
             $essay = decode_other($attempt->useranswer);
             $essaytext = get_string_html_removed($essay->answer ?? '');
             $result['completion'] = trim($essaytext) !== '';
-            $result['extensions'] = ['https://w3id.org/xapi/ocsw/extensions/essay' => true];
+            $result['extensions'] = ['https://moodle.org/xapi/extensions/essay' => true];
             if (is_sending_content($config) && !empty($config['send_essay_text'])) {
                 $result['response'] = redact_free_text($config, $essaytext, (int) $lesson->course, [$event->userid]);
             }
@@ -109,9 +109,9 @@ function get_lesson_question_result(array $config, \stdClass $lesson, \stdClass 
             // text, which "Send content" leaves out.
             $result['success'] = ($attempt->correct == 1);
             if ($page->qtype != 1 || is_sending_content($config)) { // LESSON_PAGE_SHORTANSWER.
-                // OCSW: a typed answer is redacted before it leaves Moodle.
+                // A typed answer is redacted before it leaves Moodle.
                 $result['response'] = $page->qtype == 1
-                    ? redact_free_text($config, $attempt->useranswer, (int) $lesson->course, [$event->userid])
+                    ? redact_free_text($config, $attempt->useranswer, (int) $lesson->course, [$event->userid], true)
                     : get_string_html_removed($attempt->useranswer);
             }
         }

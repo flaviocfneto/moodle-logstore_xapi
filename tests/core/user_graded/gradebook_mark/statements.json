@@ -25,7 +25,7 @@
     },
     "result": {
       "extensions": {
-        "https://w3id.org/xapi/ocsw/extensions/feedback_present": true
+        "https://moodle.org/xapi/extensions/feedback_present": true
       },
       "score": {
         "raw": 8.5,

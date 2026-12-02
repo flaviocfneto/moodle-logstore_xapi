@@ -120,6 +120,8 @@ Key config flags that control statement content:
 - `send_name` — include actor display name
 - `send_response_choices` — include answer choices in responses
 - `send_content` — include what people wrote (posts, messages, comments, free-text answers); read it with `utils\is_sending_content()`
+- `redact_free_text` — replace personal details in what people wrote; every such text goes through `utils\redact_free_text()`, which returns it as it was sent before when this is off. `redact_regions`, `redact_site_names` and `redact_ignore_words` extend it
+- `send_essay_text` / `send_grading_feedback` — include essay answers and grading comments; both also need `send_content`
 - `send_short_course_id` / `send_course_and_module_idnumber` — control activity ID format
 - `send_username` — include username in actor
 

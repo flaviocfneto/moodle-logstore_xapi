@@ -297,6 +297,33 @@ if ($hassiteconfig) {
         1
     ));
 
+    $redactregions = [];
+    foreach (array_keys(\src\transformer\utils\redact_free_text_regions()) as $region) {
+        $redactregions[$region] = get_string('redact_regions_' . $region, 'logstore_xapi');
+    }
+    $settings->add(new admin_setting_configmulticheckbox(
+        'logstore_xapi/redactregions',
+        get_string('redact_regions', 'logstore_xapi'),
+        get_string('redact_regions_desc', 'logstore_xapi'),
+        [],
+        $redactregions
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'logstore_xapi/redactsitenames',
+        get_string('redact_site_names', 'logstore_xapi'),
+        get_string('redact_site_names_desc', 'logstore_xapi'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configtextarea(
+        'logstore_xapi/redactignorewords',
+        get_string('redact_ignore_words', 'logstore_xapi'),
+        get_string('redact_ignore_words_desc', 'logstore_xapi'),
+        '',
+        PARAM_TEXT
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'logstore_xapi/sendessaytext',
         get_string('send_essay_text', 'logstore_xapi'),

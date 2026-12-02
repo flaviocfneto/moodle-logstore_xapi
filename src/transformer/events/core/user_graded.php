@@ -163,7 +163,7 @@ function user_graded(array $config, \stdClass $event) {
         'object' => $object,
         'result' => [
             'extensions' => [
-                'https://w3id.org/xapi/ocsw/extensions/feedback_present' => $feedbackpresent,
+                'https://moodle.org/xapi/extensions/feedback_present' => $feedbackpresent,
             ],
         ],
         'context' => [
@@ -189,7 +189,8 @@ function user_graded(array $config, \stdClass $event) {
             $config,
             (string) $feedbacktext,
             (int) $event->courseid,
-            [$learnerid]
+            [$learnerid],
+            true
         );
     }
     return [$statement];
