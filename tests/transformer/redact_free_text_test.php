@@ -117,6 +117,30 @@ final class redact_free_text_test extends \basic_testcase {
     }
 
     /**
+     * A marker is never taken for a name, and a region's markers are plain words in brackets.
+     *
+     * @covers ::redact_free_text
+     * @covers ::redact_free_text_markers
+     * @return void
+     */
+    public function test_markers_are_kept_and_never_redacted_as_names(): void {
+        $markers = \src\transformer\utils\redact_free_text_markers();
+        foreach (['name', 'email', 'url', 'number', 'ni', 'postcode', 'phone'] as $marker) {
+            $this->assertContains($marker, $markers);
+        }
+        foreach ($markers as $marker) {
+            $this->assertMatchesRegularExpression('/^[a-z]+$/', $marker);
+        }
+
+        // A user called "Phone" does not turn the marker for a phone number into a name.
+        $users = [(object) ['id' => 2, 'firstname' => 'Phone', 'lastname' => 'Email', 'username' => 'learner2']];
+        $this->assertSame(
+            '[phone] [email]',
+            $this->redact('07700 900123 a.b@example.com', 0, [2], $users, ['redact_regions' => ['gb']])
+        );
+    }
+
+    /**
      * The site-wide lookup is a choice: without it, only the people passed in are named.
      *
      * @covers ::redact_free_text

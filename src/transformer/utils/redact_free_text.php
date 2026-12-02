@@ -73,12 +73,13 @@ function redact_free_text(
     // Longest first, so "Mary Jane" goes before "Mary". A marker already in
     // the text is matched whole and kept, so it is never matched again; a name
     // a person put in brackets, "[Shinji]", is still a name.
+    $markers = implode('|', redact_free_text_markers());
     foreach (array_chunk($names, 150) as $chunk) {
         $alternatives = implode('|', array_map(function ($name) {
             return preg_quote($name, '/');
         }, $chunk));
         $text = preg_replace_callback(
-            '/(\[(?:name|email|url|ni|postcode|phone|number)\])|(?<![\p{L}\p{N}])(?:' . $alternatives . ')(?![\p{L}\p{N}])/iu',
+            '/(\[(?:' . $markers . ')\])|(?<![\p{L}\p{N}])(?:' . $alternatives . ')(?![\p{L}\p{N}])/iu',
             function ($m) {
                 return ($m[1] ?? '') !== '' ? $m[1] : '[name]';
             },
@@ -116,6 +117,24 @@ function redact_free_text_patterns(array $config): array {
     }
     $patterns['/(?<![\p{L}\p{N}])\d{6,}(?![\p{L}\p{N}])/u'] = '[number]';
     return $patterns;
+}
+
+/**
+ * Every marker a redacted text can hold, without its brackets.
+ *
+ * A marker is a lower-case word. Every region's markers are included whether or
+ * not the site has chosen the region, so a marker means the same on every site.
+ *
+ * @return array Marker words, such as "name" and "email".
+ */
+function redact_free_text_markers(): array {
+    $markers = ['name', 'email', 'url', 'number'];
+    foreach (redact_free_text_regions() as $regional) {
+        foreach ($regional as $marker) {
+            $markers[] = trim($marker, '[]');
+        }
+    }
+    return array_values(array_unique($markers));
 }
 
 /**
@@ -251,7 +270,7 @@ function redact_free_text_names(array $config, string $text, int $courseid, arra
     }
 
     // The markers themselves are never names.
-    foreach (['name', 'email', 'url', 'phone', 'postcode', 'ni', 'number'] as $marker) {
+    foreach (redact_free_text_markers() as $marker) {
         unset($names[$marker]);
     }
     $names = array_keys($names);
