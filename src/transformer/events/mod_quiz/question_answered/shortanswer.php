@@ -65,7 +65,7 @@ function shortanswer(array $config, \stdClass $event, \stdClass $questionattempt
         ],
         'result' => [
             // The answer is free text, which "Send content" leaves out.
-            // OCSW: redacted before it leaves Moodle.
+            // It is redacted before it leaves Moodle.
             ...(utils\is_sending_content($config) ? ['response' => utils\redact_free_text(
                 $config,
                 $responsesummary,

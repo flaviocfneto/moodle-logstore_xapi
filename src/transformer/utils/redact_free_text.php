@@ -17,12 +17,13 @@
 /**
  * Redact personal details from text a person wrote, before it leaves Moodle.
  *
- * Emails, links, National Insurance numbers, UK postcodes and phone numbers,
- * and runs of six or more digits are replaced first. Then names: those of the
- * people named by the caller, of everyone enrolled on the course, and any
- * word that is some user's first or last name. Each becomes a bracketed
- * marker such as [name]. The rules are fixed, so the same text and the same
- * users give the same result: statement ids are built from the content.
+ * Emails, links and runs of six or more digits are replaced first, with any
+ * regional identifiers the site has chosen (see redact_free_text_patterns()).
+ * Then names: those of the people named by the caller and of everyone enrolled
+ * on the course, and, when the site asks for it, any word that is some user's
+ * first or last name. Each becomes a bracketed marker such as [name]. The same
+ * text, settings and users give the same result: statement ids are built from
+ * the content.
  *
  * @package   logstore_xapi
  * @copyright 2026 Flavio <flavio@ferreira-michell.org>
@@ -38,11 +39,22 @@ namespace src\transformer\utils;
  * @param ?string $text The text as written, HTML or plain.
  * @param int $courseid The course whose participants' names are removed; 0 for none.
  * @param array $userids Users whose names are removed wherever they sit (author, subject).
- * @return string Plain text, at most 1000 characters.
+ * @param bool $html With redaction off, whether the text is HTML to strip, as it was before redaction existed.
+ * @return string With redaction on, plain text of at most 1000 characters. With it off, the text as it was sent before.
  */
-function redact_free_text(array $config, ?string $text, int $courseid = 0, array $userids = []): string {
+function redact_free_text(
+    array $config,
+    ?string $text,
+    int $courseid = 0,
+    array $userids = [],
+    bool $html = false
+): string {
     if ($text === null || $text === '') {
         return '';
+    }
+    // Off: the statement is the one this plugin sent before it could redact.
+    if (array_key_exists('redact_free_text', $config) && empty($config['redact_free_text'])) {
+        return $html ? get_string_html_removed($text) : $text;
     }
     // A tag becomes a space, so words either side of a <br> stay apart.
     $text = preg_replace('/<[^>]*>/u', ' ', $text) ?? '';
@@ -53,19 +65,7 @@ function redact_free_text(array $config, ?string $text, int $courseid = 0, array
     }
     $text = mb_substr($text, 0, 2000);
 
-    if (array_key_exists('redact_free_text', $config) && empty($config['redact_free_text'])) {
-        return mb_substr($text, 0, 1000);
-    }
-
-    $patterns = [
-        '/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}/u' => '[email]',
-        '~(?:https?://|www\.)\S+~iu' => '[url]',
-        '/(?<![\p{L}\p{N}])[A-Z]{2} ?\d{2} ?\d{2} ?\d{2} ?[A-D](?![\p{L}\p{N}])/iu' => '[ni]',
-        '/(?<![\p{L}\p{N}])(?:GIR ?0AA|[A-PR-UWYZ][A-HK-Y]?\d[A-Z\d]? ?\d[ABD-HJLNP-UW-Z]{2})(?![\p{L}\p{N}])/iu' => '[postcode]',
-        '/(?<![\p{L}\p{N}+])(?:\+44 ?(?:\(0\) ?)?|0)\d(?:[ \-]?\d){8,9}(?!\p{N})/u' => '[phone]',
-        '/(?<![\p{L}\p{N}])\d{6,}(?![\p{L}\p{N}])/u' => '[number]',
-    ];
-    foreach ($patterns as $pattern => $marker) {
+    foreach (redact_free_text_patterns($config) as $pattern => $marker) {
         $text = preg_replace($pattern, $marker, $text) ?? '';
     }
 
@@ -73,12 +73,13 @@ function redact_free_text(array $config, ?string $text, int $courseid = 0, array
     // Longest first, so "Mary Jane" goes before "Mary". A marker already in
     // the text is matched whole and kept, so it is never matched again; a name
     // a person put in brackets, "[Shinji]", is still a name.
+    $markers = implode('|', redact_free_text_markers());
     foreach (array_chunk($names, 150) as $chunk) {
         $alternatives = implode('|', array_map(function ($name) {
             return preg_quote($name, '/');
         }, $chunk));
         $text = preg_replace_callback(
-            '/(\[(?:name|email|url|ni|postcode|phone|number)\])|(?<![\p{L}\p{N}])(?:' . $alternatives . ')(?![\p{L}\p{N}])/iu',
+            '/(\[(?:' . $markers . ')\])|(?<![\p{L}\p{N}])(?:' . $alternatives . ')(?![\p{L}\p{N}])/iu',
             function ($m) {
                 return ($m[1] ?? '') !== '' ? $m[1] : '[name]';
             },
@@ -87,6 +88,73 @@ function redact_free_text(array $config, ?string $text, int $courseid = 0, array
     }
 
     return mb_substr($text, 0, 1000);
+}
+
+/**
+ * The identifier patterns to replace, in the order they are applied.
+ *
+ * Emails, links and long digit runs are always replaced. The identifiers of a
+ * region are replaced when the site has chosen it ("Regional identifiers to
+ * redact"); they come before the digit runs, which would otherwise take part
+ * of a phone number.
+ *
+ * @param array $config The transformer config settings.
+ * @return array Marker by regular expression.
+ */
+function redact_free_text_patterns(array $config): array {
+    $regions = $config['redact_regions'] ?? [];
+    $regions = is_array($regions) ? $regions : explode(',', (string) $regions);
+    $regions = array_filter(array_map('trim', $regions));
+
+    $patterns = [
+        '/[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}/u' => '[email]',
+        '~(?:https?://|www\.)\S+~iu' => '[url]',
+    ];
+    foreach (redact_free_text_regions() as $region => $regional) {
+        if (in_array($region, $regions, true)) {
+            $patterns += $regional;
+        }
+    }
+    $patterns['/(?<![\p{L}\p{N}])\d{6,}(?![\p{L}\p{N}])/u'] = '[number]';
+    return $patterns;
+}
+
+/**
+ * Every marker a redacted text can hold, without its brackets.
+ *
+ * A marker is a lower-case word. Every region's markers are included whether or
+ * not the site has chosen the region, so a marker means the same on every site.
+ *
+ * @return array Marker words, such as "name" and "email".
+ */
+function redact_free_text_markers(): array {
+    $markers = ['name', 'email', 'url', 'number'];
+    foreach (redact_free_text_regions() as $regional) {
+        foreach ($regional as $marker) {
+            $markers[] = trim($marker, '[]');
+        }
+    }
+    return array_values(array_unique($markers));
+}
+
+/**
+ * The regional identifier patterns a site can choose, by region code.
+ *
+ * To support a region, add its patterns here and a "redact_regions_<code>"
+ * language string; the setting lists every region found here.
+ *
+ * @return array Marker by regular expression, by region code.
+ */
+function redact_free_text_regions(): array {
+    return [
+        // United Kingdom: National Insurance numbers, postcodes and phone numbers.
+        'gb' => [
+            '/(?<![\p{L}\p{N}])[A-Z]{2} ?\d{2} ?\d{2} ?\d{2} ?[A-D](?![\p{L}\p{N}])/iu' => '[ni]',
+            '/(?<![\p{L}\p{N}])(?:GIR ?0AA|[A-PR-UWYZ][A-HK-Y]?\d[A-Z\d]? ?\d[ABD-HJLNP-UW-Z]{2})(?![\p{L}\p{N}])/iu'
+                => '[postcode]',
+            '/(?<![\p{L}\p{N}+])(?:\+44 ?(?:\(0\) ?)?|0)\d(?:[ \-]?\d){8,9}(?!\p{N})/u' => '[phone]',
+        ],
+    ];
 }
 
 /**
@@ -164,39 +232,45 @@ function redact_free_text_names(array $config, string $text, int $courseid, arra
     }
 
     // Anyone else named in the text: a word that is some user's first or last
-    // name. Capped, so a long text costs a bounded number of lookups. Common
-    // words are skipped here: service accounts are called "Test User" and
-    // "Course template Service user", and the first names Will, May and Mark
-    // are also ordinary words. People on the course are matched above anyway.
-    $common = array_flip(redact_free_text_common_words());
-    preg_match_all('/\p{L}[\p{L}\'’]*/u', $text, $matches);
-    $words = [];
-    foreach ($matches[0] as $word) {
-        $word = mb_strtolower($word);
-        if (mb_strlen($word) >= 3 && !isset($names[$word]) && !isset($common[$word])) {
-            $words[$word] = true;
+    // name. This reads the whole user table, so a site asks for it ("Redact
+    // names of any site user"). Capped, so a long text costs a bounded number
+    // of lookups. Common words are skipped here: accounts are called "Test
+    // User", and the first names Will, May and Mark are also ordinary words.
+    // People on the course are matched above anyway.
+    if (!empty($config['redact_site_names'])) {
+        $ignored = $config['redact_ignore_words'] ?? [];
+        $ignored = is_array($ignored) ? $ignored : (preg_split('/[\s,]+/u', (string) $ignored) ?: []);
+        $common = array_flip(redact_free_text_common_words())
+            + array_flip(array_filter(array_map('mb_strtolower', $ignored), 'strlen'));
+        preg_match_all('/\p{L}[\p{L}\'’]*/u', $text, $matches);
+        $words = [];
+        foreach ($matches[0] as $word) {
+            $word = mb_strtolower($word);
+            if (mb_strlen($word) >= 3 && !isset($names[$word]) && !isset($common[$word])) {
+                $words[$word] = true;
+            }
+            if (count($words) >= 200) {
+                break;
+            }
         }
-        if (count($words) >= 200) {
-            break;
+        $uncachedwords = array_values(array_filter(array_keys($words), function ($word) use ($c) {
+            return !array_key_exists($word, $c->word);
+        }));
+        if (!empty($uncachedwords)) {
+            $foundnames = $repo->user_names_exist_case_insensitive($uncachedwords);
+            foreach ($uncachedwords as $word) {
+                $c->word[$word] = isset($foundnames[$word]);
+            }
         }
-    }
-    $uncachedwords = array_values(array_filter(array_keys($words), function ($word) use ($c) {
-        return !array_key_exists($word, $c->word);
-    }));
-    if (!empty($uncachedwords)) {
-        $foundnames = $repo->user_names_exist_case_insensitive($uncachedwords);
-        foreach ($uncachedwords as $word) {
-            $c->word[$word] = isset($foundnames[$word]);
-        }
-    }
-    foreach (array_keys($words) as $word) {
-        if ($c->word[$word]) {
-            $names[$word] = true;
+        foreach (array_keys($words) as $word) {
+            if ($c->word[$word]) {
+                $names[$word] = true;
+            }
         }
     }
 
     // The markers themselves are never names.
-    foreach (['name', 'email', 'url', 'phone', 'postcode', 'ni', 'number'] as $marker) {
+    foreach (redact_free_text_markers() as $marker) {
         unset($names[$marker]);
     }
     $names = array_keys($names);
@@ -210,8 +284,9 @@ function redact_free_text_names(array $config, string $text, int $courseid, arra
  * Words never treated as a name by the site-wide lookup.
  *
  * Frequent English words, the words of a course, and first names that are
- * also everyday words. A name in this list is still removed when it belongs
- * to the author or to someone on the course.
+ * also everyday words. A site adds its own with "Words that are never names".
+ * A name in this list is still removed when it belongs to the author or to
+ * someone on the course.
  *
  * @return array Lower-case words.
  */
@@ -244,7 +319,6 @@ function redact_free_text_common_words(): array {
         'brook', 'river', 'storm', 'summer', 'king', 'young', 'white', 'black', 'brown',
         'green', 'gray', 'grey', 'long', 'short', 'little', 'small', 'hall', 'wood', 'hill', 'field',
         'church', 'cook', 'bell', 'rich', 'price', 'page',
-        'day', 'case', 'love', 'cross', 'lane', 'moon', 'star', 'sun', 'unit', 'scenario', 'awareness',
-        'synchronisation', 'synthetic',
+        'day', 'case', 'love', 'cross', 'lane', 'moon', 'star', 'sun', 'unit',
     ];
 }

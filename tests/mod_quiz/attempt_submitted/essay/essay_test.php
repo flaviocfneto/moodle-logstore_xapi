@@ -124,7 +124,7 @@ final class essay_test extends \logstore_xapi\xapi_test_case {
      */
     private function get_essay_statement(array $overrides): array {
         foreach ($this->get_statement_results($overrides) as $statement) {
-            if (!empty($statement['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/essay'])) {
+            if (!empty($statement['result']['extensions']['https://moodle.org/xapi/extensions/essay'])) {
                 return $statement;
             }
         }

@@ -49,13 +49,13 @@ function glossary_entry(array $config, \stdClass $course, \stdClass $entry) {
     // Entries only have names when they aren't deleted.
     if (isset($entry->concept)) {
         $activity['definition']['name'] = [
-            // OCSW: a learner can add an entry, so its name is redacted.
+            // A learner can add an entry, so its name is redacted.
             $courselang => utils\redact_free_text($config, $entry->concept, (int) $course->id, [$entry->userid ?? 0]),
         ];
     }
     if (isset($entry->definition) && utils\is_sending_content($config)) {
         $activity['definition']['description'] = [
-            $courselang => utils\redact_free_text($config, $entry->definition, (int) $course->id, [$entry->userid ?? 0]),
+            $courselang => utils\redact_free_text($config, $entry->definition, (int) $course->id, [$entry->userid ?? 0], true),
         ];
     }
 

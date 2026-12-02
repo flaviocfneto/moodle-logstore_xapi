@@ -72,7 +72,7 @@ function textfield(
         'result' => [
             // Core stores the answer HTML-escaped, through s(). The text is content, and is never
             // sent from anonymous feedback, where it can say who wrote it.
-            // OCSW: and when it is sent, it is redacted first (utils/redact_free_text.php).
+            // When it is sent, it is redacted first (utils/redact_free_text.php).
             ...((utils\is_sending_content($config) && empty($event->anonymous))
                 ? ['response' => utils\redact_free_text(
                     $config,

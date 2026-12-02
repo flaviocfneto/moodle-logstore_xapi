@@ -43,7 +43,7 @@ function get_lesson_essay_result(array $config, \stdClass $lesson, \stdClass $an
 
     $result = [
         'extensions' => [
-            'https://w3id.org/xapi/ocsw/extensions/feedback_present' => $feedbackpresent,
+            'https://moodle.org/xapi/extensions/feedback_present' => $feedbackpresent,
         ],
         'score' => get_score(floatval($attemptdetail->score ?: 0), 0.0, floatval($answer->score)),
     ];

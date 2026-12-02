@@ -53,7 +53,7 @@ function essay(array $config, \stdClass $event, \stdClass $questionattempt, \std
         // Essay presence is always reported; sending the answer itself is optional.
         'completion' => $responsesummary !== '',
         'extensions' => [
-            'https://w3id.org/xapi/ocsw/extensions/essay' => true,
+            'https://moodle.org/xapi/extensions/essay' => true,
         ],
     ];
     if (utils\is_sending_content($config) && !empty($config['send_essay_text'])) {

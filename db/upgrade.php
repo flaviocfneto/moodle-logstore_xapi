@@ -187,39 +187,25 @@ function logstore_xapi_create_xapi_notification_table($dbman, $tablename) {
 }
 
 /**
- * Add the gradebook event to the saved routes, initializing defaults if unset.
+ * Keep an upgraded site sending the text it sent before the content settings existed.
  *
- * @return void
- */
-function logstore_xapi_upgrade_routes(): void {
-    $storedroutes = get_config('logstore_xapi', 'routes');
-    if ($storedroutes === false) {
-        require_once(__DIR__ . '/../lib.php');
-        require_once(__DIR__ . '/../src/autoload.php');
-        $eventnames = array_keys(\src\transformer\get_event_function_map());
-        $routes = array_keys(logstore_xapi_get_default_routes($eventnames));
-    } else {
-        $routes = array_values(array_filter(array_map('trim', explode(',', (string) $storedroutes))));
-    }
-
-    $gradedroute = '\\core\\event\\user_graded';
-    if (!in_array($gradedroute, $routes, true)) {
-        $routes[] = $gradedroute;
-    }
-    set_config('routes', implode(',', $routes), 'logstore_xapi');
-}
-
-/**
- * Preserve the pre-existing Send content behavior for sites being upgraded.
+ * Essay answers and grading comments followed "Send content", so their new settings
+ * start from it. Nothing was redacted, so redaction starts off. A value an administrator
+ * has already saved is left alone.
  *
  * @return void
  */
 function logstore_xapi_upgrade_content_settings(): void {
     $sendcontent = get_config('logstore_xapi', 'sendcontent');
     $legacydefault = $sendcontent === false ? 1 : (int) $sendcontent;
-    foreach (['sendessaytext', 'sendgradingfeedback'] as $setting) {
+    $defaults = [
+        'sendessaytext' => $legacydefault,
+        'sendgradingfeedback' => $legacydefault,
+        'redactfreetext' => 0,
+    ];
+    foreach ($defaults as $setting => $default) {
         if (get_config('logstore_xapi', $setting) === false) {
-            set_config($setting, $legacydefault, 'logstore_xapi');
+            set_config($setting, $default, 'logstore_xapi');
         }
     }
 }
@@ -332,14 +318,9 @@ function xmldb_logstore_xapi_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026102900, 'logstore', 'xapi');
     }
 
-    if ($oldversion < 2026110100) {
-        logstore_xapi_upgrade_routes();
-        upgrade_plugin_savepoint(true, 2026110100, 'logstore', 'xapi');
-    }
-
-    if ($oldversion < 2026110101) {
+    if ($oldversion < 2026120200) {
         logstore_xapi_upgrade_content_settings();
-        upgrade_plugin_savepoint(true, 2026110101, 'logstore', 'xapi');
+        upgrade_plugin_savepoint(true, 2026120200, 'logstore', 'xapi');
     }
 
     return true;

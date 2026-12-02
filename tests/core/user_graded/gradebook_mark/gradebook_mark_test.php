@@ -110,7 +110,7 @@ final class gradebook_mark_test extends \logstore_xapi\xapi_test_case {
 
         $statements = \src\transformer\events\core\user_graded($config, $this->get_event());
 
-        $this->assertFalse($statements[0]['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present']);
+        $this->assertFalse($statements[0]['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present']);
         $this->assertArrayNotHasKey('response', $statements[0]['result']);
     }
 
@@ -180,7 +180,7 @@ final class gradebook_mark_test extends \logstore_xapi\xapi_test_case {
         ]);
 
         $this->assertSame('[name] [name] [email]', $statement['result']['response']);
-        $this->assertTrue($statement['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present']);
+        $this->assertTrue($statement['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present']);
     }
 
     /**
@@ -197,7 +197,7 @@ final class gradebook_mark_test extends \logstore_xapi\xapi_test_case {
         ]);
 
         $this->assertArrayNotHasKey('response', $statement['result']);
-        $this->assertTrue($statement['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present']);
+        $this->assertTrue($statement['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present']);
     }
 
     /**

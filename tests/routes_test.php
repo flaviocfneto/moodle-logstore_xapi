@@ -319,6 +319,9 @@ final class routes_test extends \advanced_testcase {
         set_config('redactfreetext', 0, 'logstore_xapi');
         set_config('sendessaytext', 1, 'logstore_xapi');
         set_config('sendgradingfeedback', 1, 'logstore_xapi');
+        set_config('redactregions', 'gb', 'logstore_xapi');
+        set_config('redactsitenames', 1, 'logstore_xapi');
+        set_config('redactignorewords', "scenario\nawareness", 'logstore_xapi');
 
         $store = new class (get_log_manager()) extends store {
             /**
@@ -336,6 +339,9 @@ final class routes_test extends \advanced_testcase {
         $this->assertEquals(0, $config['redact_free_text']);
         $this->assertEquals(1, $config['send_essay_text']);
         $this->assertEquals(1, $config['send_grading_feedback']);
+        $this->assertSame('gb', $config['redact_regions']);
+        $this->assertEquals(1, $config['redact_site_names']);
+        $this->assertSame("scenario\nawareness", $config['redact_ignore_words']);
     }
 
     /**
@@ -348,6 +354,9 @@ final class routes_test extends \advanced_testcase {
         unset_config('redactfreetext', 'logstore_xapi');
         unset_config('sendessaytext', 'logstore_xapi');
         unset_config('sendgradingfeedback', 'logstore_xapi');
+        unset_config('redactregions', 'logstore_xapi');
+        unset_config('redactsitenames', 'logstore_xapi');
+        unset_config('redactignorewords', 'logstore_xapi');
 
         $store = new class (get_log_manager()) extends store {
             /**
@@ -364,5 +373,8 @@ final class routes_test extends \advanced_testcase {
         $this->assertTrue((bool) $config['redact_free_text']);
         $this->assertFalse((bool) $config['send_essay_text']);
         $this->assertFalse((bool) $config['send_grading_feedback']);
+        $this->assertSame('', $config['redact_regions']);
+        $this->assertFalse((bool) $config['redact_site_names']);
+        $this->assertSame('', $config['redact_ignore_words']);
     }
 }

@@ -55,7 +55,7 @@ function calendar_event(
         ...base(),
         'id' => $config['app_url'] . '/calendar/view.php?id=' . $eventid,
         'definition' => [
-            // OCSW: a name that is sent is redacted; upstream already leaves out a personal one.
+            // A name that is sent is redacted; a personal one is left out before this.
             ...(is_null($name) ? [] : [
                 'name' => [
                     $lang => utils\redact_free_text($config, $name),

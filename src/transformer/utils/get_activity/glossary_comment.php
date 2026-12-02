@@ -58,7 +58,7 @@ function glossary_comment(array $config, \stdClass $course, \stdClass $comment) 
     // Comments only have descriptions when they aren't deleted.
     if (isset($comment->content) && utils\is_sending_content($config)) {
         $activity['definition']['description'] = [
-            $courselang => utils\redact_free_text($config, $comment->content, (int) $course->id, [$comment->userid ?? 0]),
+            $courselang => utils\redact_free_text($config, $comment->content, (int) $course->id, [$comment->userid ?? 0], true),
         ];
     }
 

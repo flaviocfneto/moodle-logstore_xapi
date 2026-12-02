@@ -80,7 +80,7 @@ final class essay_assessed_test extends \logstore_xapi\xapi_test_case {
         ]);
 
         $this->assertSame('essay_grade_response', $statements[0]['result']['response']);
-        $this->assertTrue($statements[0]['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present']);
+        $this->assertTrue($statements[0]['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present']);
     }
 
     /**
@@ -96,6 +96,6 @@ final class essay_assessed_test extends \logstore_xapi\xapi_test_case {
         ]);
 
         $this->assertArrayNotHasKey('response', $statements[0]['result']);
-        $this->assertTrue($statements[0]['result']['extensions']['https://w3id.org/xapi/ocsw/extensions/feedback_present']);
+        $this->assertTrue($statements[0]['result']['extensions']['https://moodle.org/xapi/extensions/feedback_present']);
     }
 }

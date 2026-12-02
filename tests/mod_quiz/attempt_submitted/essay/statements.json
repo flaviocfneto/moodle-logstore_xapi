@@ -192,7 +192,7 @@
     "result": {
       "completion": true,
       "extensions": {
-        "https://w3id.org/xapi/ocsw/extensions/essay": true
+        "https://moodle.org/xapi/extensions/essay": true
       }
     }
   }
